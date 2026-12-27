@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         }
 
         addButton(content, "Iniciar análisis de seguridad") {
-            showMessage("Selecciona una aplicación para comenzar el análisis.")
+            showMessage("Importa un APK para comenzar su análisis.")
         }
 
         addSpace(content, 25)
@@ -113,7 +113,6 @@ class MainActivity : Activity() {
         }
 
         content.addView(footer)
-
         scroll.addView(content)
 
         root.addView(
@@ -149,26 +148,52 @@ class MainActivity : Activity() {
         ) {
             val uri = data?.data ?: return
 
-            val apkInfo = ApkImporter(this).readApkInfo(uri)
+            showMessage("Analizando APK...")
 
-            if (apkInfo == null) {
-                showMessage("El archivo seleccionado no parece ser un APK válido.")
+            val result = ApkAnalyzer(this).analyze(uri)
+
+            if (result == null) {
+                showMessage(
+                    "No se pudo analizar el archivo. " +
+                    "Comprueba que sea un APK válido."
+                )
                 return
             }
 
-            val sizeInMb = apkInfo.size / (1024.0 * 1024.0)
-
-            AlertDialog.Builder(this)
-                .setTitle("APK seleccionado")
-                .setMessage(
-                    "Nombre: ${apkInfo.name}\n\n" +
-                    "Tamaño: %.2f MB\n\n".format(sizeInMb) +
-                    "Archivo seleccionado correctamente.\n\n" +
-                    "El análisis de contenido estará disponible en una siguiente fase."
-                )
-                .setPositiveButton("Aceptar", null)
-                .show()
+            showAnalysisResult(result)
         }
+    }
+
+    private fun showAnalysisResult(result: ApkAnalysisResult) {
+        val permissions = if (result.permissions.isEmpty()) {
+            "No declara permisos."
+        } else {
+            result.permissions.joinToString("\n") {
+                "• $it"
+            }
+        }
+
+        val message = """
+            Aplicación: ${result.applicationName}
+
+            Identificador:
+            ${result.packageName}
+
+            Versión:
+            ${result.versionName}
+
+            Código de versión:
+            ${result.versionCode}
+
+            Permisos declarados:
+            $permissions
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Resultado del análisis")
+            .setMessage(message)
+            .setPositiveButton("Aceptar", null)
+            .show()
     }
 
     private fun showInstalledApps() {
