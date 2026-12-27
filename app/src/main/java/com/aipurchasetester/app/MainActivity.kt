@@ -3,9 +3,11 @@ package com.aipurchasetester.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,6 +18,8 @@ class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(13, 13, 20)
     private val purpleColor = Color.rgb(145, 85, 255)
     private val secondaryColor = Color.rgb(27, 25, 39)
+
+    private val apkRequestCode = 1001
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,11 +68,11 @@ class MainActivity : Activity() {
         }
 
         addButton(content, "Importar archivo APK") {
-            showMessage("Importación de APK: próximamente.")
+            openApkPicker()
         }
 
         addButton(content, "Iniciar análisis de seguridad") {
-            showMessage("Primero selecciona una aplicación para analizar.")
+            showMessage("Selecciona una aplicación para comenzar el análisis.")
         }
 
         addSpace(content, 25)
@@ -121,6 +125,50 @@ class MainActivity : Activity() {
         )
 
         setContentView(root)
+    }
+
+    private fun openApkPicker() {
+        try {
+            val intent = ApkImporter(this).createPickerIntent()
+            startActivityForResult(intent, apkRequestCode)
+        } catch (exception: Exception) {
+            showMessage("No se pudo abrir el selector de archivos.")
+        }
+    }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == apkRequestCode &&
+            resultCode == RESULT_OK
+        ) {
+            val uri = data?.data ?: return
+
+            val apkInfo = ApkImporter(this).readApkInfo(uri)
+
+            if (apkInfo == null) {
+                showMessage("El archivo seleccionado no parece ser un APK válido.")
+                return
+            }
+
+            val sizeInMb = apkInfo.size / (1024.0 * 1024.0)
+
+            AlertDialog.Builder(this)
+                .setTitle("APK seleccionado")
+                .setMessage(
+                    "Nombre: ${apkInfo.name}\n\n" +
+                    "Tamaño: %.2f MB\n\n".format(sizeInMb) +
+                    "Archivo seleccionado correctamente.\n\n" +
+                    "El análisis de contenido estará disponible en una siguiente fase."
+                )
+                .setPositiveButton("Aceptar", null)
+                .show()
+        }
     }
 
     private fun showInstalledApps() {
@@ -211,10 +259,8 @@ class MainActivity : Activity() {
         parent: LinearLayout,
         height: Int
     ) {
-        val space = android.view.View(this)
-
         parent.addView(
-            space,
+            View(this),
             LinearLayout.LayoutParams(1, height)
         )
     }
