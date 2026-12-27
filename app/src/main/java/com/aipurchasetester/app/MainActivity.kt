@@ -2,10 +2,10 @@
 package com.aipurchasetester.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -16,7 +16,6 @@ class MainActivity : Activity() {
     private val backgroundColor = Color.rgb(13, 13, 20)
     private val purpleColor = Color.rgb(145, 85, 255)
     private val secondaryColor = Color.rgb(27, 25, 39)
-    private val textColor = Color.WHITE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,7 +37,7 @@ class MainActivity : Activity() {
         val title = TextView(this).apply {
             text = "AI PURCHASE TESTER"
             textSize = 24f
-            setTextColor(textColor)
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
 
@@ -60,9 +59,17 @@ class MainActivity : Activity() {
             "Explora aplicaciones instaladas y analiza APK propios."
         )
 
-        addButton(content, "Aplicaciones instaladas")
-        addButton(content, "Importar archivo APK")
-        addButton(content, "Iniciar análisis de seguridad")
+        addButton(content, "Aplicaciones instaladas") {
+            showInstalledApps()
+        }
+
+        addButton(content, "Importar archivo APK") {
+            showMessage("Importación de APK: próximamente.")
+        }
+
+        addButton(content, "Iniciar análisis de seguridad") {
+            showMessage("Primero selecciona una aplicación para analizar.")
+        }
 
         addSpace(content, 25)
 
@@ -72,18 +79,25 @@ class MainActivity : Activity() {
             "Pruebas controladas para aplicaciones propias compatibles."
         )
 
-        addButton(content, "Abrir laboratorio de pruebas")
-        addButton(content, "Consultar resultados")
+        addButton(content, "Abrir laboratorio de pruebas") {
+            showMessage("Laboratorio de pruebas: próximamente.")
+        }
+
+        addButton(content, "Consultar resultados") {
+            showMessage("Todavía no hay resultados.")
+        }
 
         addSpace(content, 25)
 
         addSection(
             content,
             "INFORMES",
-            "Consulta los diagnósticos y los resultados de auditoría."
+            "Consulta los diagnósticos y resultados de auditoría."
         )
 
-        addButton(content, "Ver informes")
+        addButton(content, "Ver informes") {
+            showMessage("Los informes estarán disponibles próximamente.")
+        }
 
         addSpace(content, 30)
 
@@ -97,6 +111,7 @@ class MainActivity : Activity() {
         content.addView(footer)
 
         scroll.addView(content)
+
         root.addView(
             scroll,
             LinearLayout.LayoutParams(
@@ -106,6 +121,40 @@ class MainActivity : Activity() {
         )
 
         setContentView(root)
+    }
+
+    private fun showInstalledApps() {
+        try {
+            val apps = AppScanner(this).getInstalledApps()
+
+            if (apps.isEmpty()) {
+                showMessage("No se encontraron aplicaciones.")
+                return
+            }
+
+            val appNames = apps.map {
+                "${it.name}\n${it.packageName}"
+            }.toTypedArray()
+
+            AlertDialog.Builder(this)
+                .setTitle("Aplicaciones instaladas (${apps.size})")
+                .setItems(appNames) { _, position ->
+                    val selected = apps[position]
+
+                    AlertDialog.Builder(this)
+                        .setTitle(selected.name)
+                        .setMessage(
+                            "Identificador:\n${selected.packageName}"
+                        )
+                        .setPositiveButton("Aceptar", null)
+                        .show()
+                }
+                .setNegativeButton("Cerrar", null)
+                .show()
+
+        } catch (exception: Exception) {
+            showMessage("No se pudieron consultar las aplicaciones.")
+        }
     }
 
     private fun addSection(
@@ -132,17 +181,21 @@ class MainActivity : Activity() {
 
     private fun addButton(
         parent: LinearLayout,
-        label: String
+        label: String,
+        action: () -> Unit
     ) {
         val button = TextView(this).apply {
             text = label
             textSize = 15f
-            setTextColor(textColor)
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             setBackgroundColor(secondaryColor)
             setPadding(14, 17, 14, 17)
             isClickable = true
             isFocusable = true
+            setOnClickListener {
+                action()
+            }
         }
 
         val params = LinearLayout.LayoutParams(
@@ -158,10 +211,18 @@ class MainActivity : Activity() {
         parent: LinearLayout,
         height: Int
     ) {
-        val space = View(this)
+        val space = android.view.View(this)
+
         parent.addView(
             space,
             LinearLayout.LayoutParams(1, height)
         )
+    }
+
+    private fun showMessage(message: String) {
+        AlertDialog.Builder(this)
+            .setMessage(message)
+            .setPositiveButton("Aceptar", null)
+            .show()
     }
 }
