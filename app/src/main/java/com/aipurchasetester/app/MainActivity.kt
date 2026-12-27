@@ -72,7 +72,7 @@ class MainActivity : Activity() {
         }
 
         addButton(content, "Iniciar análisis de seguridad") {
-            showMessage("Importa un APK para comenzar su análisis.")
+            showMessage("Importa un APK para comenzar el análisis.")
         }
 
         addSpace(content, 25)
@@ -148,14 +148,11 @@ class MainActivity : Activity() {
         ) {
             val uri = data?.data ?: return
 
-            showMessage("Analizando APK...")
-
             val result = ApkAnalyzer(this).analyze(uri)
 
             if (result == null) {
                 showMessage(
-                    "No se pudo analizar el archivo. " +
-                    "Comprueba que sea un APK válido."
+                    "No se pudo analizar el archivo. Comprueba que sea un APK válido."
                 )
                 return
             }
@@ -165,6 +162,11 @@ class MainActivity : Activity() {
     }
 
     private fun showAnalysisResult(result: ApkAnalysisResult) {
+
+        val billing = BillingDetector().analyze(
+            result.permissions
+        )
+
         val permissions = if (result.permissions.isEmpty()) {
             "No declara permisos."
         } else {
@@ -173,24 +175,36 @@ class MainActivity : Activity() {
             }
         }
 
+        val billingSystems = if (billing.systems.isEmpty()) {
+            "No identificados mediante permisos."
+        } else {
+            billing.systems.joinToString("\n")
+        }
+
         val message = """
-            Aplicación: ${result.applicationName}
+            APLICACIÓN
+
+            Nombre: ${result.applicationName}
 
             Identificador:
             ${result.packageName}
 
-            Versión:
-            ${result.versionName}
+            Versión: ${result.versionName}
+            Código: ${result.versionCode}
 
-            Código de versión:
-            ${result.versionCode}
+            SISTEMAS DE COMPRAS
 
-            Permisos declarados:
+            $billingSystems
+
+            ${billing.details}
+
+            PERMISOS DECLARADOS
+
             $permissions
         """.trimIndent()
 
         AlertDialog.Builder(this)
-            .setTitle("Resultado del análisis")
+            .setTitle("Informe del APK")
             .setMessage(message)
             .setPositiveButton("Aceptar", null)
             .show()
