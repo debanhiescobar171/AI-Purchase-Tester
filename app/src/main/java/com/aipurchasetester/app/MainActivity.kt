@@ -3,6 +3,7 @@ package com.aipurchasetester.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.ProgressDialog
 import android.content.Intent
 import android.os.Bundle
 import android.graphics.Color
@@ -143,29 +144,93 @@ class MainActivity : Activity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == apkRequestCode &&
+        if (
+            requestCode == apkRequestCode &&
             resultCode == RESULT_OK
         ) {
             val uri = data?.data ?: return
-
-            val result = ApkAnalyzer(this).analyze(uri)
-
-            if (result == null) {
-                showMessage(
-                    "No se pudo analizar el archivo. Comprueba que sea un APK válido."
-                )
-                return
-            }
-
-            showAnalysisResult(result)
+            analyzeSelectedApk(uri)
         }
     }
 
-    private fun showAnalysisResult(result: ApkAnalysisResult) {
+    private fun analyzeSelectedApk(uri: android.net.Uri) {
+
+        val progress = ProgressDialog(this).apply {
+            setMessage("Analizando APK...")
+            setCancelable(false)
+            show()
+        }
+
+        Thread {
+            try {
+                val apkResult = ApkAnalyzer(this).analyze(uri)
+
+                val purchaseResult =
+                    ApkPurchaseSystemScanner(this).scan(uri)
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) {
+                        progress.dismiss()
+                        return@runOnUiThread
+                    }
+
+                    progress.dismiss()
+
+                    if (apkResult == null) {
+                        showMessage(
+                            "No se pudo analizar el archivo. " +
+                            "Comprueba que sea un APK válido."
+                        )
+                        return@runOnUiThread
+                    }
+
+                    showAnalysisResult(
+                        apkResult,
+                        purchaseResult
+                    )
+                }
+
+            } catch (exception: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        progress.dismiss()
+                        showMessage(
+                            "Ocurrió un error durante el análisis."
+                        )
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun showAnalysisResult(
+        result: ApkAnalysisResult,
+        purchaseScan: PurchaseSystemScanResult
+    ) {
 
         val billing = BillingDetector().analyze(
             result.permissions
         )
+
+        val allSystems = (
+            billing.systems + purchaseScan.detectedSystems
+        ).distinct()
+
+        val billingSystems = if (allSystems.isEmpty()) {
+            "No se identificaron sistemas conocidos."
+        } else {
+            allSystems.joinToString("\n") {
+                "• $it"
+            }
+        }
+
+        val evidence = if (purchaseScan.evidence.isEmpty()) {
+            "No se encontraron referencias de bibliotecas conocidas."
+        } else {
+            purchaseScan.evidence.joinToString("\n") {
+                "• $it"
+            }
+        }
 
         val permissions = if (result.permissions.isEmpty()) {
             "No declara permisos."
@@ -173,12 +238,6 @@ class MainActivity : Activity() {
             result.permissions.joinToString("\n") {
                 "• $it"
             }
-        }
-
-        val billingSystems = if (billing.systems.isEmpty()) {
-            "No identificados mediante permisos."
-        } else {
-            billing.systems.joinToString("\n")
         }
 
         val message = """
@@ -192,11 +251,23 @@ class MainActivity : Activity() {
             Versión: ${result.versionName}
             Código: ${result.versionCode}
 
-            SISTEMAS DE COMPRAS
+
+            SISTEMAS DE COMPRAS DETECTADOS
 
             $billingSystems
 
+
+            EVIDENCIAS DEL ANÁLISIS
+
+            $evidence
+
+
+            DIAGNÓSTICO
+
             ${billing.details}
+
+            ${purchaseScan.details}
+
 
             PERMISOS DECLARADOS
 
